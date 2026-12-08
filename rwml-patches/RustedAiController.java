@@ -57,7 +57,7 @@ public final class RustedAiController {
         }
         lastDecisionTick = tick;
 
-        Unit[] allUnits = Unit.bE.items();
+        Unit[] allUnits = Unit.unitList.items();
         if (allUnits == null || allUnits.length == 0) {
             return;
         }

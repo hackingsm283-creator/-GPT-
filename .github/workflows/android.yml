@@ -36,12 +36,14 @@ jobs:
           java-version: '25'
           cache: gradle
 
-      - name: 设置 Android SDK 36
+      - name: 设置 Android SDK 命令行工具
         uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platforms;android-36
-            build-tools;36.0.0
+
+      - name: 安装 Android SDK 36 与构建工具
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: 设置 Gradle 缓存
         uses: gradle/actions/setup-gradle@v4

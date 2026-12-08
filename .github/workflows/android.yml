@@ -57,6 +57,8 @@ jobs:
           if [ -d "$DECODED/assets" ]; then
             cp -a "$DECODED/assets/." rwml/android/src/main/assets/
           fi
+          mkdir -p rwml/android/src/main/res/values
+          cp -a rwml-patches/resources/values/. rwml/android/src/main/res/values/
           echo "Restored $(find rwml/android/src/main/res -type f | wc -l) resource files"
           echo "Restored $(find rwml/android/src/main/assets -type f | wc -l) asset files"
           # Never copy the original APK, manifest, signing data, or private checkout into the public artifact.

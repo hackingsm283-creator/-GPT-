@@ -133,13 +133,5 @@ jobs:
           sha256sum dist/RustedAI-Android.apk | tee dist/SHA256SUMS.txt
           apksigner verify --print-certs dist/RustedAI-Android.apk | tee dist/SIGNING-CERTIFICATE.txt
 
-      - name: 保存安装包和验证记录
-        uses: actions/upload-artifact@v4
-        with:
-          name: RustedAI-Android-build
-          path: |
-            dist/RustedAI-Android.apk
-            dist/SHA256SUMS.txt
-            dist/SIGNING-CERTIFICATE.txt
-          if-no-files-found: error
-          retention-days: 30
+      # The APK contains the original game's proprietary assets and is built/uploaded only
+      # by the private workflow in w-original-apk. Never publish it from this public repository.

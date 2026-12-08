@@ -22,6 +22,16 @@ jobs:
       - name: 获取 RustedAI 项目
         uses: actions/checkout@v4
 
+      # The original APK stays in the private repository and is never uploaded as an artifact.
+      - name: 获取私有原版 Rusted Warfare 1.15 APK
+        uses: actions/checkout@v4
+        with:
+          repository: hackingsm283-creator/w-original-apk
+          ref: main
+          path: private-apk
+          token: ${{ secrets.RW_APK_TOKEN }}
+          persist-credentials: false
+
       - name: 获取 RWML 与 Anvil 游戏映射
         uses: actions/checkout@v4
         with:
@@ -30,6 +40,26 @@ jobs:
           path: rwml
           submodules: recursive
           fetch-depth: 0
+
+      - name: 从原版 APK 还原 Android 资源
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find private-apk -maxdepth 2 -type f -iname '*.apk' | head -n 1)"
+          test -n "$APK"
+          sudo apt-get update
+          sudo apt-get install -y apktool
+          DECODED="$RUNNER_TEMP/rw-original-decoded"
+          apktool d -f -s "$APK" -o "$DECODED"
+          test -d "$DECODED/res"
+          mkdir -p rwml/android/src/main/res rwml/android/src/main/assets
+          cp -a "$DECODED/res/." rwml/android/src/main/res/
+          if [ -d "$DECODED/assets" ]; then
+            cp -a "$DECODED/assets/." rwml/android/src/main/assets/
+          fi
+          echo "Restored $(find rwml/android/src/main/res -type f | wc -l) resource files"
+          echo "Restored $(find rwml/android/src/main/assets -type f | wc -l) asset files"
+          # Never copy the original APK, manifest, signing data, or private checkout into the public artifact.
 
       - name: 设置 JDK 25
         uses: actions/setup-java@v4

@@ -1,4 +1,4 @@
-name: 构建 RustedAI 安卓安装包
+name: 构建 RustedAI Android 客户端
 
 on:
   push:
@@ -8,30 +8,98 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: rustedai-android-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
-      - name: 获取源码
+      - name: 获取 RustedAI 项目
         uses: actions/checkout@v4
-      - name: 设置 Java
+
+      - name: 获取 RWML 与 Anvil 游戏映射
+        uses: actions/checkout@v4
+        with:
+          repository: RWPP-Team/RWML
+          ref: master
+          path: rwml
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: 设置 JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      - name: 安装 Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: 设置 Android SDK
+          java-version: '25'
+          cache: gradle
+
+      - name: 设置 Android SDK 36
         uses: android-actions/setup-android@v3
-      - name: 构建调试版 APK 并运行策略测试
+        with:
+          packages: 'platforms;android-36,build-tools;36.0.0'
+
+      - name: 设置 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 设置独立应用标识
+        shell: bash
         run: |
-          gradle --no-daemon testDebugUnitTest assembleDebug
-      - name: 保存 APK
+          set -euo pipefail
+          sed -i 's/applicationId = "io.github.rwml.android"/applicationId = "com.rustedai.client"/' rwml/android/build.gradle.kts
+          sed -i 's/android:label="RWML"/android:label="RustedAI"/' rwml/android/src/main/AndroidManifest.xml
+          grep -q 'applicationId = "com.rustedai.client"' rwml/android/build.gradle.kts
+          grep -q 'android:label="RustedAI"' rwml/android/src/main/AndroidManifest.xml
+
+      - name: 运行 RWML 核心、桌面、Android 和映射验证
+        working-directory: rwml
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace \
+            :core:check \
+            :desktop:test \
+            :android:testDebugUnitTest \
+            verifyGameSources
+
+      - name: 构建 Android 游戏客户端
+        working-directory: rwml
+        run: |
+          ./gradlew --no-daemon --stacktrace \
+            packageGameJar \
+            :android:assembleDebug \
+            :example:jar
+
+      - name: 使用独立新密钥签名并验证 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find rwml/android/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          mkdir -p dist
+          KEYSTORE="$RUNNER_TEMP/rustedai-signing.jks"
+          ALIGNED="$RUNNER_TEMP/rustedai-aligned.apk"
+          PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -noprompt -keystore "$KEYSTORE" \
+            -storepass "$PASS" -keypass "$PASS" -alias rustedai \
+            -dname "CN=RustedAI Android Client" -keyalg RSA -keysize 3072 -validity 10000
+          zipalign -p -f 4 "$APK" "$ALIGNED"
+          apksigner sign --ks "$KEYSTORE" --ks-key-alias rustedai \
+            --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
+            --out dist/RustedAI-Android.apk "$ALIGNED"
+          apksigner verify --verbose --print-certs dist/RustedAI-Android.apk
+          aapt dump badging dist/RustedAI-Android.apk | grep "package: name='com.rustedai.client'"
+          sha256sum dist/RustedAI-Android.apk | tee dist/SHA256SUMS.txt
+          apksigner verify --print-certs dist/RustedAI-Android.apk | tee dist/SIGNING-CERTIFICATE.txt
+
+      - name: 保存安装包和验证记录
         uses: actions/upload-artifact@v4
         with:
-          name: RustedAI-first-build
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: RustedAI-Android-build
+          path: |
+            dist/RustedAI-Android.apk
+            dist/SHA256SUMS.txt
+            dist/SIGNING-CERTIFICATE.txt
           if-no-files-found: error
           retention-days: 30

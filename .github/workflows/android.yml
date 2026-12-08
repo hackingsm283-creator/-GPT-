@@ -58,6 +58,9 @@ jobs:
           grep -q 'applicationId = "com.rustedai.client"' rwml/android/build.gradle.kts
           grep -q 'android:label="RustedAI"' rwml/android/src/main/AndroidManifest.xml
 
+      - name: 注入 RustedAI 游戏内 AI 模块
+        run: python3 tools/integrate_rwml.py
+
       - name: 运行 RWML 核心、桌面、Android 和映射验证
         working-directory: rwml
         run: |

@@ -93,6 +93,42 @@ jobs:
       - name: 注入 RustedAI 游戏内 AI 模块
         run: python3 tools/integrate_rwml.py
 
+      - name: 从 Android Java 代码补齐缺失的资源 ID 符号
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          source_root = Path("rwml/android/src/main/java")
+          resource_root = Path("rwml/android/src/main/res")
+          values_dir = resource_root / "values"
+          values_dir.mkdir(parents=True, exist_ok=True)
+
+          referenced = set()
+          for source in source_root.rglob("*"):
+              if source.suffix not in {".java", ".kt"}:
+                  continue
+              text = source.read_text(encoding="utf-8", errors="ignore")
+              referenced.update(re.findall(r"(?<![\\w.])R\\.id\\.([A-Za-z_][A-Za-z0-9_]*)", text))
+
+          defined = set()
+          for resource in resource_root.rglob("*.xml"):
+              text = resource.read_text(encoding="utf-8", errors="ignore")
+              defined.update(re.findall(r"@(?:\\+)?id/([A-Za-z_][A-Za-z0-9_]*)", text))
+              defined.update(re.findall(r"<item\\s+type=[\\\"']id[\\\"']\\s+name=[\\\"']([A-Za-z_][A-Za-z0-9_]*)", text))
+          missing = sorted(referenced - defined)
+
+          output = values_dir / "rwml_java_ids.xml"
+          body = ["<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\"?>", "<resources>"]
+          body.extend(f'    <item type="id" name="{name}" />' for name in missing)
+          body.append("</resources>")
+          output.write_text("\\n".join(body) + "\\n", encoding="utf-8")
+          print(f"Java references: {len(referenced)}; already defined: {len(referenced) - len(missing)}; generated: {len(missing)}")
+          print(f"Wrote {output}")
+          PY
+
       - name: 运行 RWML 核心、桌面、Android 和映射验证
         working-directory: rwml
         run: |

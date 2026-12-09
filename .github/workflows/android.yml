@@ -110,21 +110,21 @@ jobs:
           for source in source_root.rglob("*"):
               if source.suffix not in {".java", ".kt"}:
                   continue
-              text = source.read_text(encoding="utf-8", errors="ignore")
-              referenced.update(re.findall(r"(?<![\\w.])R\\.id\\.([A-Za-z_][A-Za-z0-9_]*)", text))
+              source_text = source.read_text(encoding="utf-8", errors="ignore")
+              referenced.update(re.findall(r"(?<![\w.])R\.id\.([A-Za-z_][A-Za-z0-9_]*)", source_text))
 
           defined = set()
           for resource in resource_root.rglob("*.xml"):
-              text = resource.read_text(encoding="utf-8", errors="ignore")
-              defined.update(re.findall(r"@(?:\\+)?id/([A-Za-z_][A-Za-z0-9_]*)", text))
-              defined.update(re.findall(r"<item\\s+type=[\\\"']id[\\\"']\\s+name=[\\\"']([A-Za-z_][A-Za-z0-9_]*)", text))
+              resource_text = resource.read_text(encoding="utf-8", errors="ignore")
+              defined.update(re.findall(r"@(?:\+)?id/([A-Za-z_][A-Za-z0-9_]*)", resource_text))
+              defined.update(re.findall(r"<item\s+type=['\"]id['\"]\s+name=['\"]([A-Za-z_][A-Za-z0-9_]*)", resource_text))
           missing = sorted(referenced - defined)
 
           output = values_dir / "rwml_java_ids.xml"
-          body = ["<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\"?>", "<resources>"]
+          body = ['<?xml version="1.0" encoding="utf-8"?>', "<resources>"]
           body.extend(f'    <item type="id" name="{name}" />' for name in missing)
           body.append("</resources>")
-          output.write_text("\\n".join(body) + "\\n", encoding="utf-8")
+          output.write_text("\n".join(body) + "\n", encoding="utf-8")
           print(f"Java references: {len(referenced)}; already defined: {len(referenced) - len(missing)}; generated: {len(missing)}")
           print(f"Wrote {output}")
           PY
